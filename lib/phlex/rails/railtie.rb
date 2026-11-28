@@ -41,13 +41,21 @@ class Phlex::Rails::Railtie < ::Rails::Railtie
 		Phlex::Compiler.enable!(on_failure:)
 		Phlex::Compiler.loaded_components.each { |component| Phlex::Compiler.precompile(component) }
 
-		unloaded = []
-
 		Rails.autoloaders.each do |loader|
 			loader.on_load do |cpath, value, _abspath|
 				Phlex::Rails::Railtie.components_in(cpath, value).each { |component| Phlex::Compiler.precompile(component) }
 			end
+		end
 
+		# Only an app that reloads unloads classes. Registered otherwise, the
+		# callback's block captures `unloaded`, which stops an app that calls
+		# `Rails.application.ractorize!` (Rails 8.2) from making its callbacks
+		# shareable.
+		next unless app.config.reloading_enabled?
+
+		unloaded = []
+
+		Rails.autoloaders.each do |loader|
 			loader.on_unload do |cpath, value, _abspath|
 				unloaded.concat(Phlex::Rails::Railtie.components_in(cpath, value))
 			end
