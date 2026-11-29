@@ -101,6 +101,19 @@ class CompilerTest < Quickdraw::Test
 		end
 	end
 
+	# Its block would capture the components to forget, and Rails 8.2's
+	# `Rails.application.ractorize!` makes every callback Ractor-shareable.
+	test "a production app registers no callback for reloads, which it never does" do
+		with_app do |root|
+			assert_equal boot(root, <<~RUBY), []
+				App.reloader.__callbacks[:class_unload]
+					.map(&:filter).grep(Proc)
+					.map { |callback| callback.source_location[0] }
+					.grep(%r{/phlex/rails/})
+			RUBY
+		end
+	end
+
 	test "a component that says compile false isn't compiled at boot" do
 		files = {
 			"app/components/legacy.rb" => <<~RUBY,
