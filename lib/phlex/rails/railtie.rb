@@ -7,18 +7,26 @@ class Phlex::Rails::Railtie < ::Rails::Railtie
 
 	# The component a file defines and any nested in it, which Zeitwerk
 	# doesn't report when they're defined in the same file. A constant naming
-	# a class defined elsewhere isn't that class's file.
+	# a class defined elsewhere isn't that class's file. A constant whose file
+	# is still loading, as when that file is required by hand and opens its
+	# namespace, is listed but not yet defined, and is reported once it loads.
+	# Module's reflection is called directly, so a namespace overriding it
+	# can't break autoloading.
 	NAME = Module.instance_method(:name)
+	CONSTANTS = Module.instance_method(:constants)
+	AUTOLOAD = Module.instance_method(:autoload?)
+	CONST_DEFINED = Module.instance_method(:const_defined?)
+	CONST_GET = Module.instance_method(:const_get)
 
 	def self.components_in(cpath, value, components = [])
 		return components unless Module === value && NAME.bind_call(value) == cpath
 
 		components << value if Class === value && Phlex::SGML > value
 
-		value.constants(false).each do |name|
-			next if value.autoload?(name, false)
+		CONSTANTS.bind_call(value, false).each do |name|
+			next if AUTOLOAD.bind_call(value, name, false) || !CONST_DEFINED.bind_call(value, name, false)
 
-			components_in("#{cpath}::#{name}", value.const_get(name, false), components)
+			components_in("#{cpath}::#{name}", CONST_GET.bind_call(value, name, false), components)
 		end
 
 		components
