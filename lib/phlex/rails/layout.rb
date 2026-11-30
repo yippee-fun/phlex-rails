@@ -2,25 +2,7 @@
 
 module Phlex::Rails
 	module Layout
-		include Helpers::CSPMetaTag
-		include Helpers::CSRFMetaTags
-		include Helpers::FaviconLinkTag
-		include Helpers::PreloadLinkTag
-		include Helpers::StylesheetLinkTag
-		include Helpers::ActionCableMetaTag
-		include Helpers::AutoDiscoveryLinkTag
-		include Helpers::JavaScriptIncludeTag
-		include Helpers::JavaScriptImportmapModulePreloadTags
-		include Helpers::JavaScriptImportmapTags
-		include Helpers::JavaScriptImportModuleTag
-		include Helpers::JavaScriptInlineImportmapTag
-		include Helpers::JavaScriptModulePreloadTag
-		include Helpers::TurboRefreshMethodTag
-		include Helpers::TurboRefreshScrollTag
-		include Helpers::TurboRefreshesWith
-		include Helpers::TurboExemptsPageFromCacheTag
-		include Helpers::TurboExemptsPageFromPreviewTag
-		include Helpers::TurboPageRequiresReloadTag
+		include Helpers
 
 		module Interface
 			def render(view_context, _locals, &)
