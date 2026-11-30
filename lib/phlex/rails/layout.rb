@@ -55,6 +55,8 @@ module Phlex::Rails
 			if @_state
 				super
 			else
+				@_rendering_as_rails_layout = true
+
 				render_in(view_context) do |yielded|
 					case yielded
 					when Symbol
@@ -64,6 +66,18 @@ module Phlex::Rails
 					end
 				end
 			end
+		end
+
+		def internal_call(...)
+			unless @_rendering_as_rails_layout
+				raise Phlex::ArgumentError.new(<<~MESSAGE)
+					#{self.class.name} includes Phlex::Rails::Layout, so it can only be rendered as a Rails layout, e.g. `layout -> { #{self.class.name} }`.
+
+					To render it as a component, remove `include Phlex::Rails::Layout`.
+				MESSAGE
+			end
+
+			super
 		end
 
 		def identifier
