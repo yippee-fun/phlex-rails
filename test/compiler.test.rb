@@ -240,6 +240,50 @@ class CompilerTest < Quickdraw::Test
 		end
 	end
 
+	test "requiring a component's file by hand before its namespace loads compiles it" do
+		files = {
+			"app/components/reports.rb" => <<~RUBY,
+				# frozen_string_literal: true
+
+				module Reports
+				end
+			RUBY
+			"app/components/reports/summary.rb" => <<~RUBY,
+				# frozen_string_literal: true
+
+				class Reports::Summary < Phlex::HTML
+					def view_template = p { "summary" }
+				end
+			RUBY
+			"app/components/reports/exporter.rb" => <<~RUBY,
+				# frozen_string_literal: true
+
+				module Reports
+					class Exporter < Phlex::HTML
+						class Row < Phlex::HTML
+							def view_template = td { "row" }
+						end
+
+						def view_template = div { "exporter" }
+					end
+				end
+			RUBY
+		}
+
+		with_app(env: "development", files:) do |root|
+			assert_equal boot(root, <<~RUBY), [true, true, true, "<p>summary</p>"]
+				require Rails.root.join("app/components/reports/exporter").to_s
+
+				[
+					compiled_method?(Reports::Exporter, :view_template),
+					compiled_method?(Reports::Exporter::Row, :view_template),
+					compiled_method?(Reports::Summary, :view_template),
+					Reports::Summary.new.call,
+				]
+			RUBY
+		end
+	end
+
 	test "setting config.phlex.compile to false leaves components uncompiled" do
 		with_app(config: "config.phlex.compile = false") do |root|
 			assert_equal boot(root, <<~RUBY), [false, false, "<div>card</div>"]
