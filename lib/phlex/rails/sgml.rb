@@ -132,7 +132,7 @@ module Phlex::Rails::SGML
 			capture_context:,
 		}
 
-		fragments ||= if (request = context[:rails_view_context].request) && (fragment_header = request.headers["X-Fragments"])
+		fragments ||= if (request = context[:rails_view_context].request) && (fragment_header = request.get_header("HTTP_X_FRAGMENTS"))
 			fragment_header.split(",").map(&:strip).reject(&:empty?).presence
 		end
 
