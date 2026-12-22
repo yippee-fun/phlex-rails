@@ -190,6 +190,63 @@ class CompilerTest < Quickdraw::Test
 		end
 	end
 
+	test "phlex-rails doesn't override what the compiler inlines through" do
+		with_app do |root|
+			assert_equal boot(root, <<~RUBY), [true, true]
+				environment = Phlex::Compiler::Environment.new(Card)
+
+				[environment.helper?(:render), !environment.svg_environment.nil?]
+			RUBY
+		end
+	end
+
+	test "a compiled kit call renders the reloaded component" do
+		files = {
+			"config/initializers/phlex.rb" => <<~RUBY,
+				# frozen_string_literal: true
+
+				module Components
+					extend Phlex::Kit
+				end
+
+				Rails.autoloaders.main.push_dir("\#{Rails.root}/app/kit", namespace: Components)
+			RUBY
+			"app/kit/page.rb" => <<~RUBY,
+				# frozen_string_literal: true
+
+				class Components::Page < Phlex::HTML
+					include Components
+
+					def view_template = main { Badge("new") { "!" } }
+				end
+			RUBY
+			"app/kit/badge.rb" => <<~RUBY,
+				# frozen_string_literal: true
+
+				class Components::Badge < Phlex::HTML
+					def initialize(text) = @text = text
+
+					def view_template(&) = span { plain @text; yield }
+				end
+			RUBY
+		}
+
+		with_app(env: "development", files:) do |root|
+			assert_equal boot(root, <<~RUBY), [true, "<main><span>new!</span></main>", "<main><b>new!</b></main>", "<main><b>new!</b></main>"]
+				page = Components::Page
+				before = page.new.call
+				compiled = compiled_method?(page, :view_template)
+
+				path = Rails.root.join("app/kit/badge.rb")
+				path.write(path.read.sub("span", "b"))
+				Rails.application.reloader.reload!
+
+				# The unloaded page's compiled call reads the constant again too.
+				[compiled, before, Components::Page.new.call, page.new.call]
+			RUBY
+		end
+	end
+
 	test "reloading leaves the unloaded components to autoload when they're next used" do
 		files = {
 			"app/components/card.rb" => CARD,
