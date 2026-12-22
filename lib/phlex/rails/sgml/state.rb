@@ -1,12 +1,22 @@
 # frozen_string_literal: true
 
 module Phlex::Rails::SGML::State
+	def initialize(...)
+		super
+		@capture_context = @user_context[:capture_context]
+	end
+
+	# Not `super`: YJIT can't compile a `super` that reaches an attr_reader.
 	def buffer
-		@user_context[:capture_context]&.output_buffer&.raw_buffer || super
+		if (capture_context = @capture_context)
+			capture_context.output_buffer&.raw_buffer || @buffer
+		else
+			@buffer
+		end
 	end
 
 	def capture(cache: false)
-		capture_context = @user_context[:capture_context]
+		capture_context = @capture_context
 		return super unless capture_context
 
 		original_capturing = @capturing
