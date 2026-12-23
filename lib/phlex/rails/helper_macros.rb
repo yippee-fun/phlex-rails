@@ -6,11 +6,11 @@ module Phlex::Rails::HelperMacros
 		class_eval(<<-RUBY, __FILE__, __LINE__ + 1)
 			# frozen_string_literal: true
 
-			def #{method_name}(*args, **kwargs, &block)
+			def #{method_name}(*, **, &block)
 				output = if block
-					view_context.#{method_name}(*args, **kwargs) { |*args| capture(*args, &block) }
+					view_context.#{method_name}(*, **) { |*args| capture(*args, &block) }
 				else
-					view_context.#{method_name}(*args, **kwargs)
+					view_context.#{method_name}(*, **)
 				end
 
 				raw(#{mark_safe ? 'safe(output)' : 'output'})
@@ -23,11 +23,11 @@ module Phlex::Rails::HelperMacros
 		class_eval(<<-RUBY, __FILE__, __LINE__ + 1)
 			# frozen_string_literal: true
 
-			def #{method_name}(*args, **kwargs, &block)
+			def #{method_name}(*, **, &block)
 				if block
-					view_context.#{method_name}(*args, **kwargs) { |*args| capture(*args, &block) }
+					view_context.#{method_name}(*, **) { |*args| capture(*args, &block) }
 				else
-					view_context.#{method_name}(*args, **kwargs)
+					view_context.#{method_name}(*, **)
 				end
 			end
 		RUBY
@@ -37,13 +37,13 @@ module Phlex::Rails::HelperMacros
 		class_eval(<<-RUBY, __FILE__, __LINE__ + 1)
 			# frozen_string_literal: true
 
-			def #{method_name}(*args, **kwargs)
+			def #{method_name}(*, **)
 				output = if block_given?
-					view_context.#{method_name}(*args, **kwargs) { |builder|
+					view_context.#{method_name}(*, **) { |builder|
 					yield Phlex::Rails::Builder.new(builder, component: self)
 					}
 				else
-					view_context.#{method_name}(*args, **kwargs)
+					view_context.#{method_name}(*, **)
 				end
 
 				raw(output)

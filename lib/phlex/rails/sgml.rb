@@ -61,8 +61,8 @@ module Phlex::Rails::SGML
 	end
 
 	def view_context
-		if rendering?
-			context[:rails_view_context]
+		if (state = @_state)
+			state.user_context[:rails_view_context]
 		else
 			raise Phlex::Rails::HelpersCalledBeforeRenderError.new(<<~MESSAGE)
 				You can’t use Rails view helpers until after the component has started rendering.
@@ -81,30 +81,6 @@ module Phlex::Rails::SGML
 		end
 
 		super
-	end
-
-	def render(renderable = nil, &block)
-		case renderable
-		when Phlex::SGML, Proc, Method, String
-			return super
-		when Class
-			return super if renderable < Phlex::SGML
-		when Enumerable
-			return super unless defined?(ActiveRecord::Relation) && ActiveRecord::Relation === renderable
-			collection = true
-		when nil
-			return super
-		end
-
-		if collection || renderable.respond_to?(:render_in) || renderable.respond_to?(:to_partial_path)
-			if block
-				raw capture_context.render(renderable) { |*a| capture(*a, &block) }
-			else
-				raw capture_context.render(renderable)
-			end
-		else
-			super
-		end
 	end
 
 	def fragments(*names)
@@ -132,7 +108,7 @@ module Phlex::Rails::SGML
 			capture_context:,
 		}
 
-		fragments ||= if (request = context[:rails_view_context].request) && (fragment_header = request.headers["X-Fragments"])
+		fragments ||= if (request = context[:rails_view_context].request) && (fragment_header = request.get_header("HTTP_X_FRAGMENTS"))
 			fragment_header.split(",").map(&:strip).reject(&:empty?).presence
 		end
 
@@ -142,6 +118,24 @@ module Phlex::Rails::SGML
 			else
 				call(context:, fragments:).html_safe
 			end
+		end
+	end
+
+	# Not an override of `render`, because the compiler only inlines kit
+	# components and svg blocks while `render` is Phlex's own.
+	private def __render_object__(renderable, &block)
+		rendered_by_rails = if Enumerable === renderable && !(Class === renderable)
+			defined?(ActiveRecord::Relation) && ActiveRecord::Relation === renderable
+		else
+			renderable.respond_to?(:render_in) || renderable.respond_to?(:to_partial_path)
+		end
+
+		return super unless rendered_by_rails
+
+		if block
+			raw capture_context.render(renderable) { |*a| capture(*a, &block) }
+		else
+			raw capture_context.render(renderable)
 		end
 	end
 
